@@ -34,6 +34,37 @@
                             <field name="respond_io_custom_fields" readonly="1" nolabel="1" widget="text"/>
                         </group>
                     </group>
+                    <group>
+                        <group string="Acciones de prueba Respond.io">
+                            <button name="action_respond_sync_name_anuncio"
+                                    string="Sync nombre + anuncio_origen"
+                                    type="object"
+                                    class="btn-secondary"/>
+                            <button name="action_set_respond_proyecto_interes_test"
+                                    string="Set proyecto_de_interes test"
+                                    type="object"
+                                    class="btn-secondary"/>
+                            <button name="action_update_respond_ad_id"
+                                    string="Actualizar ad_id"
+                                    type="object"
+                                    class="btn-secondary"/>
+                        </group>
+                        <group string="Enviar plantillas">
+                            <button name="action_send_respond_template_1"
+                                    string="Enviar plantilla seguimiento (1)"
+                                    type="object"
+                                    class="btn-primary"/>
+                            <button name="action_send_respond_template_2"
+                                    string="Enviar plantilla calificación (2)"
+                                    type="object"
+                                    class="btn-primary"/>
+                        </group>
+                    </group>
+                    <group>
+                        <group string="Tracking marketing">
+                            <field name="x_ad_id"/>
+                        </group>
+                    </group>
                 </page>
             </xpath>
         </field>

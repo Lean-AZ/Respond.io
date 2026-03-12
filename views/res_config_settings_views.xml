@@ -17,6 +17,19 @@
                             </div>
                         </div>
                     </setting>
+                    <setting id="respond_io_ids_setting" string="IDs de Respond.io"
+                        help="Opcional: IDs de espacio, canal y plantillas para pruebas (si se dejan vacíos se usan los valores por defecto del módulo).">
+                        <div class="content-group">
+                            <div class="mt16 o_settings_container">
+                                <field name="respond_io_space_id" placeholder="Space ID (p.ej. 336735)"/>
+                                <field name="respond_io_channel_id" placeholder="Channel ID (p.ej. 428840)"/>
+                            </div>
+                            <div class="mt16 o_settings_container">
+                                <field name="respond_io_template_1_id" placeholder="Template 1 ID (p.ej. 46683345)"/>
+                                <field name="respond_io_template_2_id" placeholder="Template 2 ID (p.ej. 46699945)"/>
+                            </div>
+                        </div>
+                    </setting>
                 </block>
             </xpath>
         </field>
