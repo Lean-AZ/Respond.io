@@ -8,8 +8,30 @@
             <xpath expr="//page[@name='internal_notes']" position="before">
                 <page string="Respond.io" name="respond_io" groups="base.group_user">
                     <group>
-                        <group string="Respond.io">
+                        <group string="Identificación">
                             <field name="respond_io_contact_id" readonly="1" options="{'no_create': True}"/>
+                            <button name="action_get_respond_io_contact"
+                                    string="Obtener datos desde Respond.io"
+                                    type="object"
+                                    class="btn-secondary"/>
+                        </group>
+                        <group string="Estado">
+                            <field name="respond_io_status" readonly="1"/>
+                            <field name="respond_io_lifecycle" readonly="1"/>
+                            <field name="respond_io_tags" readonly="1"/>
+                            <field name="respond_io_created_at" readonly="1"/>
+                        </group>
+                    </group>
+                    <group>
+                        <group string="Asignado y localización">
+                            <field name="respond_io_assignee_name" readonly="1"/>
+                            <field name="respond_io_assignee_email" readonly="1"/>
+                            <field name="respond_io_language" readonly="1"/>
+                            <field name="respond_io_country_code" readonly="1"/>
+                            <field name="respond_io_profile_pic" readonly="1"/>
+                        </group>
+                        <group string="Custom Fields">
+                            <field name="respond_io_custom_fields" readonly="1" nolabel="1" widget="text"/>
                         </group>
                     </group>
                 </page>

@@ -3,6 +3,7 @@
 import re
 import logging
 import requests
+from datetime import datetime
 
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError
@@ -36,6 +37,49 @@ class ResPartner(models.Model):
         index='btree_not_null',
         copy=False,
         help='ID del contacto en Respond.io (se rellena al sincronizar).',
+    )
+    respond_io_status = fields.Char(
+        string='Respond.io Status',
+        readonly=True,
+    )
+    respond_io_tags = fields.Char(
+        string='Respond.io Tags',
+        readonly=True,
+        help='Lista de etiquetas en Respond.io (separadas por comas).',
+    )
+    respond_io_assignee_name = fields.Char(
+        string='Respond.io Assignee',
+        readonly=True,
+    )
+    respond_io_assignee_email = fields.Char(
+        string='Respond.io Assignee Email',
+        readonly=True,
+    )
+    respond_io_lifecycle = fields.Char(
+        string='Respond.io Lifecycle',
+        readonly=True,
+    )
+    respond_io_language = fields.Char(
+        string='Respond.io Language',
+        readonly=True,
+    )
+    respond_io_profile_pic = fields.Char(
+        string='Respond.io Profile Picture URL',
+        readonly=True,
+    )
+    respond_io_country_code = fields.Char(
+        string='Respond.io Country Code',
+        readonly=True,
+    )
+    respond_io_created_at = fields.Datetime(
+        string='Respond.io Created At',
+        readonly=True,
+        help='Fecha/hora de creación del contacto en Respond.io.',
+    )
+    respond_io_custom_fields = fields.Text(
+        string='Respond.io Custom Fields',
+        readonly=True,
+        help='Custom fields de Respond.io en formato nombre: valor (una por línea).',
     )
 
     def _get_respond_io_headers(self):
@@ -211,3 +255,150 @@ class ResPartner(models.Model):
                 'sticky': False,
             },
         }
+
+    # ------------------------------------------
+    # Sincronización de Odoo -> Respond.io
+    # ------------------------------------------
+
+    def _push_to_respond_io(self):
+        """Actualiza el contacto en Respond.io cuando se cambia en Odoo."""
+        headers = self._get_respond_io_headers()
+        for partner in self.filtered('respond_io_contact_id'):
+            identifier = f"id:{partner.respond_io_contact_id}"
+            # Nombre → firstName / lastName (split muy simple)
+            full_name = (partner.name or '').strip()
+            first_name = full_name
+            last_name = ''
+            if ' ' in full_name:
+                parts = full_name.split(' ', 1)
+                first_name, last_name = parts[0], parts[1]
+
+            body = {
+                'firstName': first_name or '',
+                'lastName': last_name or None,
+                'phone': partner.mobile or partner.phone or None,
+                'email': partner.email or None,
+            }
+
+            url = f"https://api.respond.io/v2/contact/{identifier}"
+            try:
+                resp = requests.put(url, headers=headers, json=body, timeout=30)
+                resp.raise_for_status()
+            except requests.RequestException as e:
+                # No bloqueamos el guardado en Odoo, solo registramos el error.
+                _logger.warning(
+                    'No se pudo actualizar el contacto Respond.io %s desde Odoo: %s',
+                    partner.respond_io_contact_id,
+                    e,
+                )
+
+    def write(self, vals):
+        """Propaga cambios básicos a Respond.io si el contacto está vinculado."""
+        fields_to_sync = {'name', 'email', 'phone', 'mobile'}
+        needs_sync = bool(fields_to_sync.intersection(vals.keys()))
+
+        res = super().write(vals)
+
+        if needs_sync:
+            # Después de escribir, los valores ya están actualizados.
+            self._push_to_respond_io()
+
+        return res
+
+    # ------------------------------------------
+    # Acción: obtener datos de un contacto
+    # ------------------------------------------
+
+    def action_get_respond_io_contact(self):
+        """Acción de botón en el contacto para traer datos desde Respond.io."""
+        headers = self._get_respond_io_headers()
+        for partner in self:
+            identifier = None
+            if partner.respond_io_contact_id:
+                identifier = f"id:{partner.respond_io_contact_id}"
+            elif partner.email:
+                identifier = f"email:{partner.email}"
+            elif partner.mobile or partner.phone:
+                identifier = f"phone:{partner.mobile or partner.phone}"
+
+            if not identifier:
+                raise UserError(_('No hay identificador de Respond.io (ID, email o teléfono) para consultar.'))
+
+            url = f"https://api.respond.io/v2/contact/{identifier}"
+            try:
+                resp = requests.get(url, headers=headers, timeout=30)
+                resp.raise_for_status()
+                data = resp.json()
+            except requests.RequestException as e:
+                _logger.exception('Error al obtener contacto Respond.io: %s', e)
+                raise UserError(_('Error al obtener el contacto desde Respond.io: %s') % str(e)) from e
+            except ValueError as e:
+                _logger.exception('JSON inválido de Respond.io: %s', e)
+                raise UserError(_('Respuesta inválida de Respond.io.')) from e
+
+            if not isinstance(data, dict):
+                raise UserError(_('Respuesta inesperada de Respond.io.'))
+
+            # Campos principales
+            contact_id = data.get('id')
+            first_name = (data.get('firstName') or '').strip()
+            last_name = (data.get('lastName') or '').strip()
+            email = data.get('email') or False
+            phone = data.get('phone') or False
+            language = data.get('language') or False
+            profile_pic = data.get('profilePic') or False
+            country_code = data.get('countryCode') or False
+            status = data.get('status') or False
+            lifecycle = data.get('lifecycle') or False
+            tags = data.get('tags') or []
+            assignee = data.get('assignee') or {}
+            created_at = data.get('created_at')
+            custom_fields = data.get('custom_fields') or []
+
+            # Construir nombre completo si procede
+            full_name = (first_name + ' ' + last_name).strip()
+
+            vals = {}
+            if contact_id and not partner.respond_io_contact_id:
+                vals['respond_io_contact_id'] = str(contact_id)
+            if full_name:
+                vals['name'] = full_name
+            if email:
+                vals['email'] = email
+            if phone:
+                vals['mobile'] = phone
+
+            # Campos solo-informativos de Respond.io
+            vals.update({
+                'respond_io_status': status,
+                'respond_io_language': language,
+                'respond_io_profile_pic': profile_pic,
+                'respond_io_country_code': country_code,
+                'respond_io_lifecycle': lifecycle,
+                'respond_io_tags': ', '.join(tags) if isinstance(tags, list) else tags,
+                'respond_io_assignee_name': (assignee.get('firstName') or '') + (
+                    (' ' + assignee.get('lastName')) if assignee.get('lastName') else ''
+                ),
+                'respond_io_assignee_email': assignee.get('email'),
+            })
+
+            # created_at es un timestamp en segundos (UTC)
+            if isinstance(created_at, int):
+                vals['respond_io_created_at'] = datetime.utcfromtimestamp(created_at).strftime(
+                    '%Y-%m-%d %H:%M:%S'
+                )
+
+            # Custom fields a texto legible
+            if isinstance(custom_fields, list):
+                lines = []
+                for cf in custom_fields:
+                    name = cf.get('name') or ''
+                    value = cf.get('value')
+                    if not name and value is None:
+                        continue
+                    lines.append(f"{name}: {value}")
+                vals['respond_io_custom_fields'] = '\n'.join(lines)
+
+            partner.write(vals)
+
+        return True
